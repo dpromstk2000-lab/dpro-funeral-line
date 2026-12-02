@@ -272,29 +272,30 @@ jobs:
         run: |
           set -euo pipefail
           base64 -d <<'FUNERAL_PAYLOAD_6' | gzip -d > /tmp/funeral_r1/qa.py
-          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
+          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
           FUNERAL_PAYLOAD_6
-          echo 'b0783ce836079b11bb09fc5a1ae5e59288671fc276e9fea1d82d355791d4aab6  /tmp/funeral_r1/qa.py' | sha256sum -c -
+          echo '84ad5fcad9dea7aea3f1ca0777cac81ae4e6643086a19f8c8c20976aaf9e4204  /tmp/funeral_r1/qa.py' | sha256sum -c -
       - name: Run mock QA and generate independent owner DEMO
         shell: bash
         run: |
