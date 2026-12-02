@@ -1,0 +1,344 @@
+name: DPRO FUNERAL isolated owner R1
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dpro-funeral-isolated-owner-r1.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dpro-funeral-isolated-owner-r1
+  cancel-in-progress: false
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Prepare isolated build directory
+        run: mkdir -p /tmp/funeral_r1
+      - name: Restore model.js
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'FUNERAL_PAYLOAD_0' | gzip -d > /tmp/funeral_r1/model.js
+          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
+          Q4EXZg/8P9fZojfNNgAA
+          FUNERAL_PAYLOAD_0
+          echo 'e25199a421efe776ea5d36720cc27448d9a6577e194f96729914a691fbdabbb5  /tmp/funeral_r1/model.js' | sha256sum -c -
+      - name: Restore calendar.js
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'FUNERAL_PAYLOAD_1' | gzip -d > /tmp/funeral_r1/calendar.js
+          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
+          FUNERAL_PAYLOAD_1
+          echo '8b7ed56fa22c8bfab385508613ba7215e6ff7fcd341adc07139084b571b8a704  /tmp/funeral_r1/calendar.js' | sha256sum -c -
+      - name: Restore calendar.html
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'FUNERAL_PAYLOAD_2' | gzip -d > /tmp/funeral_r1/calendar.html
+          H4sIAAAAAAAC/41WX1PiVhR/76fI5J1hdu0j5mHVaTvtbneq05k+RhMlUwQmRFvfSLIiCIyioqvi3xVFF1HXjusA634Xb24IT/sV
+          eu69CUZFlwdCcnLPv9/5nXMSSshjmhKLcorUz8fFCTkwJkbkqCSqPDcWERMJJuWFkKRM+yWBsCxKTCyEwi8Fe63cqmSR8RGZVWRe
+          IjOJzGYoCG9CcaG1ee18nENmw2putA8qzmEWnx6ipG5fFp1DHW6cQhW/S+KbHDKLyDhG5iloI2MJrIJWO3kBV7uURvpRa7/unOSR
+          vob0G6Svo6QRCsaFUJDG8TBGkeaWgDBHpzQNsnRfjmpRnmY8/lZVohov4Pw5Tn8OBdmxp48PJKZ5oa1f2/PbENrA8J93KiyCR3GM
+          x9RJwFSVuHH6dx9JkMWimhqLJJ6RPx27PM1zkqiJgfFAIqyMa/184AUv3KYWOZzJA17PJMTBLxBXlUlRnXHtjcQkcYYXrMY85PZ9
+          LN7I/2oP3YN3u7oHnrnb1NJDbLrnx8FV7ucn1NhUnOdEVREDEXFUjvTzzl6ldVDH+ffWl3x3GFznkzEJLNDgvxf5PY1/ZPlvKGfy
+          oneVSQg7DG782LLsaNDEv9V4b+fmcG2DCynR+JTmGaMPPKfNxGmwmuziOEhuwQoz4FoL97mEEyNvZVWJEd4Ew30MRO/NT6oi8XeQ
+          TpBHz0Dck4cpwdtbS/b27rfmBqvut+ZC63MBHjtcJhL93Ml8ImeaBehS0ntJg7UoTq47H0pIP8Op2bZZYU3YWqlAQyLdQMY89DAI
+          IWmiRYRnrpx06SYylp9s1C4N4iU/KGuiEhlRtIjs6zqk16x6Glw5x5et/87vYOmpd7rw/lUsBjRA+jJYZvbZvMILa1DLHoYCjJip
+          CIDM1KzrpHMICFx3478vL1/lJCa4P0SC7mgWfgg9GtKJmYQmTz4zojuo8nQ6D/81PDL0mhv4eWjgV28os4QHh17/DtWyt69ax3Vk
+          ztG5+xWfG151yYi1S9VW8QRK7lSaMIkHX8Hlt1/eDBHFg5K90/Dmsb/SvUA/EJbHAHsahKkj4wiZJjLO7pCL+879ITOYfTx6DqOJ
+          KUWSe4fIXs5bX0rIqCLjAJkZD6Xbwi7HeobwrlG06lmkw57LWI0ru3hOFx5gkoFlxRgK6d8W9riu+5DsL28VurvPbPhXnl3aaa8v
+          gi13zRFb+1x7s+Ec0xW4VYbGZLwEW27R9BVcu7LXFpBOetZeN4j+eqOd+0T1P3DMJ2sXorZVtjMQToPJ26tZfJSFR1zLWfUU1Tng
+          OlY9NZKzvZeGtOFo933dSepe/GXOlepnrhQ801lBfM5WwT8o4Fwdp8v+vX5bOOQIyezVufbWPpkoBsC4QmGsIf1rh52UD/CRUdtr
+          LaboIVKQFy/7foSXOJV3Tk7huHPTZEoPqE6GWnoLgMe5Vb97XNvBpQq5N7I4mbXqdducxbsXJNbZMp7fpIdPkP6OBgLo7yK9SB6f
+          4r+7SggT+/nOZ5bwkCNAJEBEX3j0adHh+v+KFGsXtQkAAA==
+          FUNERAL_PAYLOAD_2
+          echo 'bd0351ffe07b420cd14d8411986dfc89a53fdcc6dbfd574ab502c5c9fe5c00be  /tmp/funeral_r1/calendar.html' | sha256sum -c -
+      - name: Restore calendar.css
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'FUNERAL_PAYLOAD_3' | gzip -d > /tmp/funeral_r1/calendar.css
+          H4sIAAAAAAAC/6VWXY+bOBR9769gNVpppgqUr0IKWmn70H1a7UOlPlV9MPiSWGNsZJsks2j++9qAExOSaqpVJALYvh/n3HsuH957
+          f33758vXz397hGHoQF+Y8r5G3vsP74LGZ1yRGoYOYUzYrojC7uRFaXcqK1Q/7wTvGS4emqZJ8LasOeWieMiypAnrsuICg/AFwqSX
+          48GyRWJHmF9xpXhbRLF+1XCm/COQ3V4VeRi+apc1EniYto57vLA8uzeeW23iSLDaF6G2eJrvozD8fTytDQpO5YCJ7Ch6KRoK2o2+
+          +EeBusJcSkTJjvlEQSuLWucLotzptbw7uSa8oFJsMO72U4BpfLWBsK5XwzKIcrpFveKLvd+RIMjvBEgJ+A8levgxuCBGcZamtQVR
+          Q2oRnN9M68bkThB8Ts88jMF/XEJjNwatDmC/sU9HgOfB3Pk6eW1AgbHft0wWQrOP1GO+0VZ0So/hJmrE05MxZE5h9DIoOCl/BM/C
+          NvInyb9QRMltOs05lzIHKQfaPDM1NSZcRJpzySnB3gP+BCG+rqXtuvzOFWJQcKKk0KhyXQmYCKgV4TqNMfkRQFOOFuttnERNyQ8g
+          GsqPU+Ug9nLcg4A5KU+2iNLBASCaqkOvBXUvhAZoqPjJl3uE+bEgTILywvFnqvohxlmUW2uBBKpDAjzMIMQXEObKcFOGvIkAn71R
+          Ls1Jd8PW/Cx3Oq0FB78AtAXWdN59POBgsv0VF4aZIrmsxlmeZelVANlPmM4vgqL4VP6rnkjuBn1VuOcc1qw6ZZEmH5MUTxrFMMG6
+          ewYnHdupKMtQHN9QyJEvUIjQdfumUxCScnW1eLNZMyPEi0ZdtMAclVXaFQlrAbTOZwCslqd5lFWjlvQEg8/QYXBAn0ROKqTkz0Ul
+          uRKV30jbcaEQU9Px4bpn3VK6w+AUImH6gcxmiobXvfQPRJKKwmZqj+XLgfeKEgZug9lONCam/AuKpOZzTyi+qgWnpTxH3eyE2E47
+          DPfDety9/tkCJujxMjFyQ+TT8HZ5jm/I80Xnh1nIrPDamkjm4TCHmWVWqxd53VK1T/PIM0PZWhvfvYH1+D7rayTS8K1IaFv2vNcJ
+          ooUnkLo4KyQ2ga7K8f8yeDczHZvz18wm6NAOfDROgHF9av2q10Sxc/cxzsCt0xYRZr9LQnfBeDLyZ+FZLBpX2pR6DIy/AzzdtT+D
+          XAlAz76eFjqlAh04wa//Y3i/vvsP9rYznOIJAAA=
+          FUNERAL_PAYLOAD_3
+          echo 'f9c4de690e8b3dd645dcaf17b011e1ac690a60c4d3be25dc362f6bdc976a9cd3  /tmp/funeral_r1/calendar.css' | sha256sum -c -
+      - name: Restore patch.py
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'FUNERAL_PAYLOAD_4' | gzip -d > /tmp/funeral_r1/patch.py
+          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
+          FUNERAL_PAYLOAD_4
+          echo 'a3d19e0d0a32fe1a05ff3a97c209d53f5d78c0616ee52ff38687a37812dc4d79  /tmp/funeral_r1/patch.py' | sha256sum -c -
+      - name: Restore test.js
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'FUNERAL_PAYLOAD_5' | gzip -d > /tmp/funeral_r1/test.js
+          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
+          FUNERAL_PAYLOAD_5
+          echo '67ac6d48dcd66fae3a16d29d82f25640238de97ecdead2f86bde2e5916391bd8  /tmp/funeral_r1/test.js' | sha256sum -c -
+      - name: Restore qa.py
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'FUNERAL_PAYLOAD_6' | gzip -d > /tmp/funeral_r1/qa.py
+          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
+          FUNERAL_PAYLOAD_6
+          echo 'b0783ce836079b11bb09fc5a1ae5e59288671fc276e9fea1d82d355791d4aab6  /tmp/funeral_r1/qa.py' | sha256sum -c -
+      - name: Run mock QA and generate independent owner DEMO
+        shell: bash
+        run: |
+          set -euo pipefail
+          node /tmp/funeral_r1/test.js
+          python3 /tmp/funeral_r1/patch.py
+          git diff --exit-code
+          git add -N -- owner-demo.html
+          git diff --check -- owner-demo.html
+          git reset --quiet HEAD -- owner-demo.html
+          git diff --exit-code
+      - name: Full integrated browser QA before committing
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 /tmp/funeral_r1/qa.py
+      - name: Commit verified independent owner DEMO only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code
+          git add -- owner-demo.html
+          git diff --cached --check
+          test "$(git diff --cached --name-only)" = 'owner-demo.html'
+          git fetch origin main
+          test "$(git rev-parse HEAD:owner.html)" = "$(git rev-parse origin/main:owner.html)" || { echo 'Concurrent original change, stop.'; exit 1; }
+          if git cat-file -e origin/main:owner-demo.html 2>/dev/null; then echo 'Concurrent independent demo already exists; stop.'; exit 1; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'FUNERAL R1: isolated owner demo with calendar, family support and memorial safeguards'
+          git rebase origin/main
+          git push origin HEAD:main
+      - name: Request Pages publication (verify separately)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/pages/builds || echo 'Pages publication must be verified separately'
+      - name: Save QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: funeral-owner-r1-qa
+          path: |
+            /tmp/funeral-r1-1440.png
+            /tmp/funeral-r1-390.png
+          if-no-files-found: ignore
