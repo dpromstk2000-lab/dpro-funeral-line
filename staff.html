@@ -109,7 +109,7 @@
       <a id="systemLink" href="system-check.html" class="btn ghost" style="color:#fff;border:0;text-align:left"><i>確</i> システムチェック</a>
     </nav>
     <div class="side-bottom"><small>選択中の担当者</small><strong id="sideStaff">未選択</strong><button id="logout">管理コードを消去</button></div>
-  </aside>
+  <button type="button" id="r13-entry">操作サポート</button></aside>
   <main class="main">
     <header class="topbar">
       <div><h1 id="pageTitle">今日の仕事</h1><p id="pageDesc">面談・期限タスク・担当案件を順番に確認します。</p></div>
@@ -212,6 +212,6 @@ function init(){if(DEMO){$('ownerLink').href='owner.html?demo=1';$('systemLink')
 window.updateConsult=updateConsult;window.openConsultModal=openConsultModal;window.updateTask=updateTask;window.snoozeTask=snoozeTask;window.openCaseModal=openCaseModal;window.updateCase=updateCase;window.updateAfter=updateAfter;window.openAfterModal=openAfterModal;window.openMemorialModal=openMemorialModal;window.updateProduct=updateProduct;window.closeModal=closeModal;
 init();
 </script>
-  <script src="./tutorial.js?v=funeral-r3-20260829-v1"></script>
+<script src="./r13c-support.js" data-role="staff" data-kind="production"></script>
 </body>
 </html>

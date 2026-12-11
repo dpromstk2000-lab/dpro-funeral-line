@@ -134,7 +134,7 @@
     </section>
   </main>
 
-  <footer class="footer"><span>DPRO葬祭サポート</span><span>STEP FUNERAL-10-R1 / 最終・営業前システムチェック</span></footer>
+  <footer class="footer"><span>DPRO葬祭サポート</span><span>STEP FUNERAL-10-R1 / 最終・営業前システムチェック</span><button type="button" id="r13-entry">操作サポート</button></footer>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <div class="gate hidden" id="loginGate">
@@ -351,5 +351,6 @@
   if(adminCode){verifyAndOpen(adminCode)}else{$('loginGate').classList.remove('hidden');setTimeout(()=>$('adminCodeInput').focus(),50)}
 })();
 </script>
+<script src="./r13c-support.js" data-role="owner" data-kind="production"></script>
 </body>
 </html>

@@ -108,7 +108,7 @@
         <button class="tab-btn active" data-tab="today" type="button">今日の来館予定</button>
         <button class="tab-btn" data-tab="reception" type="button">電話・飛び込み受付</button>
         <button class="tab-btn" data-tab="family" type="button">ご家族検索</button>
-      </nav>
+      <button type="button" id="r13-entry">操作サポート</button></nav>
 
       <section id="tab-today" class="tab-panel">
         <div class="stats">
@@ -364,5 +364,6 @@
   const demo=qs.get('demo')==='1'; const stored=sessionStorage.getItem('funeral_ipad_admin_key'); if(demo){$('loginCode').value='1234'; setTimeout(login,0);} else if(stored){$('loginCode').value=stored;}
 })();
 </script>
+<script src="./r13c-support.js" data-role="reception" data-kind="production"></script>
 </body>
 </html>
