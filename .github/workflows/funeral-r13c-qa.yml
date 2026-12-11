@@ -1,0 +1,55 @@
+name: FUNERAL R13C isolated browser QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'funeral-r13c-qa*']
+    paths:
+      - '*.html'
+      - 'r13c-*.js'
+      - '.github/workflows/funeral-r13c-qa.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Check source and run browser QA
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p r13c-evidence
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/r13c-http.log 2>&1 &
+          cat > r13c-qa.cjs <<'JS'
+          const {chromium}=require('playwright');const fs=require('fs');const assert=require('node:assert/strict');
+          (async()=>{const b=await chromium.launch({headless:true});const base='http://127.0.0.1:8765/';let results=[],blocked=[],writes=[],errors=[];const check=async(name,f)=>{try{await f();results.push({name,status:'PASS'});console.log('PASS',name)}catch(e){results.push({name,status:'FAIL',error:String(e)});console.error('FAIL',name,e.message)}};
+          try{for(const width of [1440,768,390,320]){const c=await b.newContext({viewport:{width,height:900},hasTouch:width<651,isMobile:width<651});await c.route('**/*',r=>{const q=r.request();if(q.method()!=='GET'&&q.method()!=='HEAD'){writes.push(q.method()+' '+q.url());return r.abort()}if(!q.url().startsWith(base)){blocked.push(q.url());return r.abort()}return r.continue()});c.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));const p=await c.newPage();
+          for(const role of ['booking','member','reception','staff','owner','pc']){await check(`${width} ${role} support and tutorial`,async()=>{await p.goto(base+(role==='pc'?'owner-demo.html':'funeral-role-demo.html?role='+role));if(role==='pc'){await p.locator('#adminCode').fill('1234');await p.locator('#loginBtn').click();await p.locator('#gate').waitFor({state:'hidden'});if(width<=768&&await p.locator('#mobileMenu').isVisible())await p.locator('#mobileMenu').click()}else if(['reception','staff','owner'].includes(role)){await p.locator('#code').fill('1234');await p.locator('#authForm button[type=submit]').click();await p.locator('#familySelect').waitFor()}else await p.locator(role==='booking'?'#bService':'#memberSelect').waitFor();assert.equal(await p.locator('#r13-entry').count(),1);await p.locator('#r13-entry').click();await p.locator('#r13-support[open]').waitFor();assert.equal(await p.locator('#r13-support .r13-card').count(),3);const cols=await p.locator('.r13-cards').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);assert.equal(cols,width<=650?1:3);await p.screenshot({path:`r13c-evidence/popup-${width}-${role}.png`});for(const [id,path] of [['r13-guide','operation-guide.html'],['r13-print','operation-print.html']]){const popupPromise=c.waitForEvent('page');await p.locator('#'+id).click();const tab=await popupPromise;await tab.waitForLoadState();assert.ok(tab.url().includes(path+'?role='+(role==='pc'?'owner':role)));await tab.close();assert.ok(await p.locator('#r13-support').isVisible())}await p.keyboard.press('Escape');assert.ok(!(await p.locator('#r13-support').isVisible()));await p.locator('#r13-entry').click();await p.locator('#r13-start').click();await p.locator('#r13-tour').waitFor();let steps=0;while(await p.locator('#r13-tour').isVisible()){assert.ok(++steps<=15);const a=await p.locator('#r13-tour').boundingBox(),t=await p.locator('.r13-highlight').boundingBox();assert.ok(a&&t);assert.ok(a.x>=-1&&a.y>=-1&&a.x+a.width<=width+1&&a.y+a.height<=901,'card outside viewport');assert.ok(Math.min(a.x+a.width,t.x+t.width)-Math.max(a.x,t.x)<=0||Math.min(a.y+a.height,t.y+t.height)-Math.max(a.y,t.y)<=0,'card overlaps target');await p.locator('#r13-next').click();await p.waitForTimeout(250)}assert.ok(steps>=5)});}
+          await c.close();}
+          const c=await b.newContext({viewport:{width:1440,height:900}});await c.route('**/*',r=>r.request().url().startsWith(base)&&r.request().method()==='GET'?r.continue():r.abort());const p=await c.newPage();for(const role of ['owner','reception','staff','booking','member'])for(const type of ['quick','detail'])await check(`print ${role} ${type}`,async()=>{await p.goto(base+'operation-print.html?role='+role);await p.locator('#type').selectOption(type);await p.evaluate(()=>{window.print=()=>window.__printed=(window.__printed||0)+1});await p.locator('#printBtn').click();assert.equal(await p.evaluate(()=>window.__printed),1);await p.pdf({path:`r13c-evidence/${role}-${type}.pdf`,preferCSSPageSize:true,printBackground:true});assert.ok(await p.locator('#printArea article').count()>0)});await c.close();await check('no external requests, write attempts or JS errors',async()=>{assert.equal(blocked.length,0);assert.equal(writes.length,0);assert.equal(errors.length,0)});
+          }finally{await b.close();fs.writeFileSync('r13c-evidence/results.json',JSON.stringify({sha:process.env.GITHUB_SHA,results,blocked,writes,errors},null,2));console.log('Summary',results.filter(x=>x.status==='PASS').length,'/',results.length);if(results.some(x=>x.status==='FAIL'))process.exitCode=1}})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          node r13c-qa.cjs
+      - name: Validate A4 and quick page count
+        if: always()
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          set -euo pipefail
+          for f in r13c-evidence/*.pdf; do
+            pdfinfo "$f" | tee -a r13c-evidence/pdfinfo.txt
+            pdfinfo "$f" | grep -Eq 'Page size:.*A4'
+            if [[ "$f" == *-quick.pdf ]]; then pdfinfo "$f" | grep -Eq '^Pages:[[:space:]]+1$'; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: funeral-r13c-evidence
+          path: r13c-evidence/
