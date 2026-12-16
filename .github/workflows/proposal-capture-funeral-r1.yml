@@ -1,0 +1,139 @@
+name: FUNERAL proposal capture isolated R1
+on:
+  push:
+    branches: [proposal-capture-funeral-r1]
+    paths: ['.github/workflows/proposal-capture-funeral-r1.yml']
+permissions:
+  contents: read
+concurrency:
+  group: funeral-proposal-capture-r1
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/proposal-capture-funeral-r1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MAIN_SHA: abcda3353f34912c9a0b3718416a80981e524616
+      PHOTO_SHA: 702e4e499895033f143eb1a8543a6a2d55fcffa1
+      PHOTO_BLOB: c0b7fd9c042cf4203164ce01f973f65681591c2e
+    steps:
+      - name: Checkout audited FUNERAL main snapshot (read only)
+        uses: actions/checkout@v4
+        with:
+          ref: abcda3353f34912c9a0b3718416a80981e524616
+          persist-credentials: false
+          path: funeral-source
+      - name: Checkout official LP photo (public repository, fixed SHA)
+        uses: actions/checkout@v4
+        with:
+          repository: dpromstk2000-lab/dpro-shop-official-site
+          ref: 702e4e499895033f143eb1a8543a6a2d55fcffa1
+          persist-credentials: false
+          path: official-source
+          sparse-checkout: systems/funeral-r10-hero.webp
+          sparse-checkout-cone-mode: false
+      - name: Verify snapshots and stage allowlisted files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/proposal-capture-funeral-r1
+          test "$(git -C funeral-source rev-parse HEAD)" = "$MAIN_SHA"
+          test "$(git -C official-source rev-parse HEAD)" = "$PHOTO_SHA"
+          test "$(git -C official-source hash-object systems/funeral-r10-hero.webp)" = "$PHOTO_BLOB"
+          mkdir -p capture-site capture-runner capture-evidence
+          for f in owner-demo.html funeral-role-demo.html operation-guide.html operation-print.html demo-guide.html r13c-content.js; do
+            cp "funeral-source/$f" "capture-site/$f"
+          done
+          cp official-source/systems/funeral-r10-hero.webp capture-evidence/funeral-r10-hero.webp
+          (cd capture-site && sha256sum *.html *.js) > capture-evidence/source-sha256.txt
+          (cd capture-evidence && sha256sum funeral-r10-hero.webp) > capture-evidence/photo-sha256.txt
+          printf 'main=%s\nbranch=%s\nbranch_sha=%s\nrun=%s\nattempt=%s\njob=%s\nphoto_commit=%s\nphoto_blob=%s\n' "$MAIN_SHA" "$GITHUB_REF" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "$PHOTO_SHA" "$PHOTO_BLOB" > capture-evidence/provenance.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare permitted browser dependencies (before capture)
+        working-directory: capture-runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Capture original demo views on loopback only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory capture-site > capture-evidence/local-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for n in {1..30}; do
+            if curl --noproxy '*' -fsS http://127.0.0.1:8765/owner-demo.html >/dev/null; then break; fi
+            sleep 1
+          done
+          cat > capture-runner/capture.cjs <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('node:fs');
+          const path=require('node:path');
+          const crypto=require('node:crypto');
+          const assert=require('node:assert/strict');
+          const base='http://127.0.0.1:8765/';
+          const out=path.resolve('capture-evidence');
+          const allowed=new Set(['owner-demo.html','funeral-role-demo.html','operation-guide.html','operation-print.html','demo-guide.html','r13c-content.js']);
+          const shots=[],checks=[],blocked=[],writes=[],errors=[],requests=[];
+          const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+          async function check(name,fn){try{await fn();checks.push({name,status:'PASS'});console.log('PASS',name);}catch(e){checks.push({name,status:'FAIL',error:String(e)});console.error('FAIL',name,String(e));}}
+          async function context(browser,width,height){
+            const c=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:'ja-JP',timezoneId:'Asia/Tokyo',serviceWorkers:'block',hasTouch:width<900,isMobile:width<650});
+            await c.route('**/*',async route=>{
+              const q=route.request(),u=new URL(q.url());
+              if(!['GET','HEAD'].includes(q.method())){writes.push({method:q.method(),url:q.url()});return route.abort();}
+              if(u.origin!==new URL(base).origin||!allowed.has(u.pathname.slice(1))){blocked.push(q.url());return route.abort();}
+              requests.push({method:q.method(),url:q.url()});return route.continue();
+            });
+            await c.routeWebSocket('**/*',ws=>{blocked.push('WebSocket '+ws.url());ws.close();});
+            c.setDefaultTimeout(12000); c.setDefaultNavigationTimeout(20000);
+            c.on('page',p=>p.on('pageerror',e=>errors.push({url:p.url(),error:e.message})));
+            return c;
+          }
+          async function go(p,file){const r=await p.goto(base+file,{waitUntil:'domcontentloaded'});assert.ok(r&&r.ok(),file);await p.evaluate(()=>document.fonts.ready);}
+          async function shot(p,id,role,pages,condition,fullPage=false,overlay=false){
+            await p.evaluate(()=>document.fonts.ready);
+            await p.waitForTimeout(300);
+            assert.equal(await p.locator('#r13-support[open]').count(),0,'unexpected support overlay');
+            assert.equal(await p.locator('#r13-tour:not([hidden])').count(),0,'unexpected tutorial overlay');
+            if(!overlay){assert.equal(await p.locator('#modal.open,#drawer.open').count(),0,'unexpected business overlay');}
+            const f=id+'.png',buf=await p.screenshot({path:path.join(out,f),fullPage,animations:'disabled'});
+            const viewport=p.viewportSize();
+            shots.push({file:f,sha256:sha(buf),source:new URL(p.url()).pathname.slice(1),local_url:p.url(),role,proposal_pages:pages,viewport,fullPage,width:buf.readUInt32BE(16),height:buf.readUInt32BE(20),captured_at:new Date().toISOString(),condition:'固定main・隔離架空データ・外部通信遮断・'+condition,main_sha:process.env.MAIN_SHA,branch_sha:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,job:process.env.GITHUB_JOB});
+          }
+          async function pc(p,view){await go(p,'owner-demo.html?view='+view);await p.locator('#adminCode').fill('1234');await p.locator('#loginBtn').click();await p.locator('#gate').waitFor({state:'hidden'});await p.locator('#page-'+view+'.active').waitFor({state:'visible'});}
+          (async()=>{
+            let browser;
+            try{
+              browser=await chromium.launch({headless:true});
+              const c=await context(browser,1440,1000),p=await c.newPage();
+              const views=[['dashboard','pc-dashboard',[10],'#stats .stat'],['reception','pc-reception',[8,9],'#recName'],['consultations','pc-consultations',[12],'#consultationTable'],['tasks','pc-tasks',[17],'#taskPageList .item'],['aftercare','pc-aftercare',[19],'#aftercarePageList .item'],['memorial','pc-memorial',[20,21],'#memorialPageList .item'],['products','pc-products',[22],'#productPageList .item'],['settings','pc-settings-booking',[27],'#setSlotMinutes'],['system','pc-system',[28],'#fCheckResult']];
+              for(const [view,id,pages,selector] of views)await check(id,async()=>{await pc(p,view);await p.locator(selector).first().waitFor({state:'visible'});await shot(p,id,'管理PC',pages,'ログイン後の業務画面');});
+              await check('dashboard navigation and return',async()=>{await pc(p,'dashboard');await p.locator('#stats .stat[data-f-target="tasks"]').first().click();await p.locator('#page-tasks.active').waitFor();await p.locator('#fBack').click();await p.locator('#page-dashboard.active').waitFor();});
+              for(const mode of ['day','week','month'])await check('pc-calendar-'+mode,async()=>{await pc(p,'calendar');await p.locator('[data-f-mode="'+mode+'"]').click();assert.equal(await p.locator('[data-f-mode="'+mode+'"]').getAttribute('aria-pressed'),'true');await p.locator('#fCalGrid.'+mode).waitFor({state:'visible'});await shot(p,'pc-calendar-'+mode,'管理PC',[11],'日程カレンダー '+mode,true);});
+              await check('pc-families and detail',async()=>{await pc(p,'families');await p.locator('#familySearch').fill('FAM-D1');await p.locator('[data-action="family-search"]').click();await p.locator('#familyResults [data-action="open-family"]').first().waitFor();await shot(p,'pc-families','管理PC',[14],'架空顧客番号検索');await p.locator('#familyResults [data-action="open-family"]').first().click();await p.locator('#drawer.open').waitFor();await shot(p,'pc-family-detail','管理PC',[15],'家族詳細ドロワー（対象画面そのもの）',false,true);await p.locator('[data-drawer-tab="cases"]').click();await p.locator('#drawerContent').getByText('支援案件',{exact:false}).first().waitFor();await shot(p,'pc-cases','管理PC',[16],'支援案件タブ（対象画面そのもの）',false,true);});
+              await check('pc-memorial confirmation form',async()=>{await pc(p,'memorial');await p.locator('#memorialPageList [data-action="edit-memorial"]').first().click();await p.locator('#modal.open #memConfirm').waitFor();assert.ok((await p.locator('#modalBody').innerText()).includes('未確認'));await shot(p,'pc-memorial-confirm','管理PC',[21],'法要確認フォーム（閲覧のみ・保存しない）',false,true);});
+              await check('pc-messages template preview',async()=>{await pc(p,'messages');await p.locator('#messageFamilySearch').fill('FAM-D1');await p.locator('[data-action="message-family-search"]').click();await p.locator('#messageFamilyResults [data-action="select-message-family"]').first().click();await p.locator('#messageSelectedFamily .selected-family').waitFor();await p.locator('#templateList [data-action="select-template"]').first().click();assert.ok((await p.locator('#messageBody').inputValue()).trim());await shot(p,'pc-messages','管理PC',[25],'架空家族とテンプレート選択、文面表示のみ');});
+              for(const tab of ['public','office','services'])await check('pc-settings-'+tab,async()=>{await pc(p,'settings');await p.locator('[data-settings-tab="'+tab+'"]').click();await p.locator('#settings-'+tab+'.active').waitFor({state:'visible'});await shot(p,'pc-settings-'+tab,'管理PC',[27],'設定タブ閲覧（保存なし）');});
+              await check('owner operation guide',async()=>{await go(p,'operation-guide.html?role=owner');assert.ok((await p.locator('body').innerText()).includes('操作'));await shot(p,'pc-guide','管理PC',[29],'役割別操作ガイド');});
+              await c.close();
+              for(const [role,width,height,pages,selector] of [['booking',390,844,[7,8],'#bService'],['member',390,844,[23,24],'#memberSelect'],['reception',768,1024,[13],'#familySelect'],['staff',390,844,[18],'#familySelect'],['owner',1440,1000,[26],'#familySelect']]){
+                await check('role-'+role,async()=>{const ctx=await context(browser,width,height);try{const page=await ctx.newPage();await go(page,'funeral-role-demo.html?role='+role);if(['reception','staff','owner'].includes(role)){await page.locator('#code').fill('1234');await page.locator('#authForm button[type=submit]').click();}await page.locator(selector).waitFor({state:'visible'});await shot(page,'role-'+role,role,pages,'役割別独立DEMO・ログイン後/架空家族',false);await shot(page,'role-'+role+'-full',role,pages,'役割別業務全体（縦長）',true);for(const heading of (role==='member'?['確認済み法要','お問い合わせ']:role==='staff'?['担当タスク','法要予定・確認']:role==='reception'?['電話受付・資料請求（日時指定なし）']:[])){const section=page.locator('#screen h3').filter({hasText:heading}).first();await section.waitFor({state:'visible'});await section.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));await shot(page,'role-'+role+'-section-'+(heading==='確認済み法要'?'memorial':heading==='お問い合わせ'?'contact':heading==='担当タスク'?'tasks':heading==='法要予定・確認'?'memorial':'phone'),role,pages,'業務セクションへ移動：'+heading); }if(role==='member'){const body=await page.locator('#screen').innerText();assert.ok(!body.includes('架空の内部メモ'),'internal note leaked');assert.ok(body.includes('確認済み法要'));}}finally{await ctx.close();}});
+              }
+            }catch(e){errors.push({error:String(e),scope:'runner'});}
+            finally{if(browser)await browser.close();const report={main_sha:process.env.MAIN_SHA,branch_sha:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,job:process.env.GITHUB_JOB,checks,shots,blocked,writes,errors,requests};fs.writeFileSync(path.join(out,'capture-report.json'),JSON.stringify(report,null,2));console.log('PASS',checks.filter(x=>x.status==='PASS').length,'/',checks.length,'images',shots.length,'blocked',blocked.length,'writes',writes.length,'errors',errors.length);if(!checks.length||checks.some(x=>x.status==='FAIL')||blocked.length||writes.length||errors.length)process.exitCode=1;}
+          })();
+          JS
+          node --check capture-runner/capture.cjs
+          node capture-runner/capture.cjs
+      - name: Upload evidence only (never publish)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: funeral-proposal-capture-r1-evidence
+          path: capture-evidence/
+          if-no-files-found: error
+          retention-days: 14
