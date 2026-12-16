@@ -11,7 +11,7 @@ concurrency:
 jobs:
   capture:
     if: github.ref == 'refs/heads/proposal-capture-funeral-r1'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       MAIN_SHA: abcda3353f34912c9a0b3718416a80981e524616
